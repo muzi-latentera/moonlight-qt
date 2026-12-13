@@ -1064,6 +1064,8 @@ int main(int argc, char *argv[])
             initialView = "qrc:/gui/CliPair.qml";
             PairCommandLineParser pairParser;
             pairParser.parse(app.arguments());
+            // CreteOS mode: pairing from CreteOS (it shows the PIN; results over the channel).
+            CreteIpc::startFromArguments(app.arguments());
             auto launcher = new CliPair::Launcher(pairParser.getHost(), pairParser.getPredefinedPin(), &app);
             engine.rootContext()->setContextProperty("launcher", launcher);
             break;

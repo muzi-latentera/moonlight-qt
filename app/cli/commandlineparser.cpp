@@ -375,6 +375,8 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     parser.addChoiceOption("capture-system-keys", "capture system key combos", m_CaptureSysKeysModeMap.keys());
     parser.addChoiceOption("video-codec", "video codec", m_VideoCodecMap.keys());
     parser.addChoiceOption("video-decoder", "video decoder", m_VideoDecoderMap.keys());
+    // Read in main() before the launcher runs (see crete/creteipc.h); declared here so it parses.
+    parser.addValueOption("crete-ipc", "CreteOS channel name (used only by CreteOS)");
 
     if (!parser.parse(args)) {
         parser.showError(parser.errorText());

@@ -35,8 +35,12 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        // CreteOS mode: stay hidden. CreteOS's cover shows the launch and the stream window
+        // appears at its first frame.
+        if (creteMode) {
+        }
         // Show the window according to the user's preferences
-        if (SystemProperties.hasDesktopEnvironment) {
+        else if (SystemProperties.hasDesktopEnvironment) {
             if (StreamingPreferences.uiDisplayMode == StreamingPreferences.UI_MAXIMIZED) {
                 window.showMaximized()
             }

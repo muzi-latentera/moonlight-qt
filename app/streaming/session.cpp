@@ -1,4 +1,5 @@
 #include "session.h"
+#include "crete/creteipc.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -1848,6 +1849,12 @@ void Session::exec()
     // We always want a resizable window with High DPI enabled
     Uint32 defaultWindowFlags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
 
+    // CreteOS mode: create the window hidden so it can be cloaked before it is ever shown.
+    // CreteOS's launch cover stays up until the first rendered frame uncloaks it.
+    if (CreteIpc::enabled()) {
+        defaultWindowFlags |= SDL_WINDOW_HIDDEN;
+    }
+
     // If we're starting in windowed mode and the Moonlight GUI is maximized or
     // minimized, match that with the streaming window.
     if (!m_IsFullScreen && m_QtWindow != nullptr) {
@@ -1909,6 +1916,11 @@ void Session::exec()
     }
 
     m_InputHandler->setWindow(m_Window);
+
+    if (CreteIpc::enabled()) {
+        CreteIpc::get()->setStreamWindow(m_Window);
+        SDL_ShowWindow(m_Window);
+    }
 
     QSvgRenderer svgIconRenderer(QString(":/res/moonlight.svg"));
     QImage svgImage(ICON_SIZE, ICON_SIZE, QImage::Format_RGBA8888);
@@ -1988,6 +2000,9 @@ void Session::exec()
 
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
+    if (CreteIpc::enabled()) {
+        CreteIpc::get()->reportStatsOverlay(m_Preferences->showPerformanceOverlay);
+    }
 
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
@@ -2067,6 +2082,21 @@ void Session::exec()
             case SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS:
                 m_InputHandler->setAdaptiveTriggers((uint16_t)(uintptr_t)event.user.data1,
                                                     (DualSenseOutputReport *)event.user.data2);
+                break;
+            case SDL_CODE_CRETE_DISCONNECT:
+                // CreteOS's End stream: quitHost also quits the host app, as --quit-after would.
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "CreteOS ended the stream");
+                if (event.user.data1 == nullptr) {
+                    // Leave the game running on the host (CreteOS keeps it for Resume)
+                    m_Preferences->quitAppAfter = false;
+                }
+                setShouldExit(event.user.data1 != nullptr);
+                goto DispatchDeferredCleanup;
+            case SDL_CODE_CRETE_SET_STATS:
+                m_OverlayManager.setOverlayState(Overlay::OverlayDebug, event.user.data1 != nullptr);
+                if (CreteIpc::enabled()) {
+                    CreteIpc::get()->reportStatsOverlay(event.user.data1 != nullptr);
+                }
                 break;
             default:
                 SDL_assert(false);

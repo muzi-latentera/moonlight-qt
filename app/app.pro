@@ -166,6 +166,7 @@ macx {
 }
 
 SOURCES += \
+    crete/creteipc.cpp \
     backend/nvaddress.cpp \
     backend/nvapp.cpp \
     cli/pair.cpp \
@@ -207,6 +208,7 @@ SOURCES += \
     wm.cpp
 
 HEADERS += \
+    crete/creteipc.h \
     SDL_compat.h \
     backend/nvaddress.h \
     backend/nvapp.h \

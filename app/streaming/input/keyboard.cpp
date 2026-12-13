@@ -1,3 +1,4 @@
+#include "crete/creteipc.h"
 #include "streaming/session.h"
 
 #include <Limelight.h>
@@ -68,6 +69,9 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         // Toggle the stats overlay
         Session::get()->getOverlayManager().setOverlayState(Overlay::OverlayDebug,
                                                             !Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug));
+        if (CreteIpc::enabled()) {
+            CreteIpc::get()->reportStatsOverlay(Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug));
+        }
         break;
 
     case KeyComboToggleMouseMode:

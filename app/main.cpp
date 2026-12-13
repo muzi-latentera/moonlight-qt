@@ -56,6 +56,7 @@
 #include "cli/listapps.h"
 #include "cli/quitstream.h"
 #include "cli/startstream.h"
+#include "crete/creteipc.h"
 #include "cli/pair.h"
 #include "cli/commandlineparser.h"
 #include "path.h"
@@ -1040,7 +1041,12 @@ int main(int argc, char *argv[])
             streamParser.parse(app.arguments(), preferences);
             QString host    = streamParser.getHost();
             QString appName = streamParser.getAppName();
+            // CreteOS mode: connect to CreteOS before the launcher reports its first stage.
+            CreteIpc::startFromArguments(app.arguments());
             auto launcher   = new CliStartStream::Launcher(host, appName, preferences, &app);
+            if (CreteIpc::enabled()) {
+                CreteIpc::get()->attachLauncher(launcher);
+            }
             engine.rootContext()->setContextProperty("launcher", launcher);
             break;
         }
@@ -1075,6 +1081,8 @@ int main(int argc, char *argv[])
 
     if (hasGUI) {
         engine.rootContext()->setContextProperty("initialView", initialView);
+        // CreteOS mode: no Moonlight window or dialog is ever shown; CreteOS draws everything.
+        engine.rootContext()->setContextProperty("creteMode", CreteIpc::enabled());
         engine.rootContext()->setContextProperty("isGuiLaunch", commandLineParserResult == GlobalCommandLineParser::NormalStartRequested);
 
         // Load the main.qml file
@@ -1084,6 +1092,11 @@ int main(int argc, char *argv[])
     }
 
     int err = app.exec();
+
+    // CreteOS mode: the last message ("ended", with the first error if any) before exiting.
+    if (CreteIpc::enabled()) {
+        CreteIpc::get()->finish("exited");
+    }
 
     // Give worker tasks time to properly exit. Fixes PendingQuitTask
     // sometimes freezing and blocking process exit.

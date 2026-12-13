@@ -1,0 +1,103 @@
+#pragma once
+
+// CreteOS mode (`stream <host> <app> --crete-ipc <pipe>`).
+//
+// CreteOS (the console shell that starts this client) owns everything the player sees
+// around the stream: its launch cover stays up until our first rendered frame, its game
+// menu replaces our overlay and combos, and its own screens show errors. This module is
+// the private channel between the two: newline-delimited JSON over a local socket (a
+// named pipe on Windows) that CreteOS creates and names on the command line.
+//
+// Client -> CreteOS
+//   {"type":"hello","protocol":1,"pid":N,"version":"…","settings":[…]}
+//   {"type":"stage","name":"…"}                 connecting steps (for the cover's line)
+//   {"type":"connected"}                         the stream connection is up
+//   {"type":"first-frame","width":W,"height":H} first rendered frame; the window is now uncloaked
+//   {"type":"error","message":"…"}             why the stream failed (no dialog is shown)
+//   {"type":"setting","key":"…","value":…}     a live setting changed
+//   {"type":"ended","reason":"…","message":"…"} last message before the process exits
+//
+// CreteOS -> client
+//   {"type":"cancel"}                     stop connecting (or streaming) and exit
+//   {"type":"disconnect","quitHost":bool} end the stream; quitHost also quits the host app
+//   {"type":"set","key":"stats","value":bool}
+//   {"type":"get"}                        answer with every setting
+//
+// Without --crete-ipc nothing here runs and the client behaves exactly like upstream.
+
+#include <QObject>
+#include <QJsonObject>
+#include <QString>
+
+#include <atomic>
+
+struct SDL_Window;
+class QThread;
+class QLocalSocket;
+class Session;
+
+// SDL user event codes CreteOS commands use on the stream's SDL thread
+// (SDL_CODE_FRAME_READY is 0; the session's other codes are small integers).
+#define SDL_CODE_CRETE_DISCONNECT 0x4300
+#define SDL_CODE_CRETE_SET_STATS  0x4301
+
+class CreteIpc : public QObject
+{
+    Q_OBJECT
+
+public:
+    // Parses --crete-ipc from the arguments and connects before anything else runs.
+    static void startFromArguments(const QStringList& args);
+
+    // The CreteOS channel, or nullptr when this is an ordinary Moonlight launch.
+    static CreteIpc* get() { return s_Instance; }
+    static bool enabled() { return s_Instance != nullptr; }
+
+    // Thread-safe senders.
+    void send(const QJsonObject& message);
+    void stage(const QString& name);
+    void error(const QString& message);
+    void connected();
+
+    // The launcher's and the session's signals, wired in one place.
+    void attachLauncher(QObject* launcher);
+    void attachSession(Session* session);
+
+    // The stream window is created cloaked; the first rendered frame uncloaks it.
+    void setStreamWindow(SDL_Window* window);
+    void frameRendered(int width, int height);
+
+    // Live settings (read on the SDL thread).
+    bool statsOverlay() const { return m_StatsOverlay.load(); }
+    void reportStatsOverlay(bool enabled);
+
+    // Called once, when the process is about to exit. Blocks until the last message is written.
+    void finish(const QString& fallbackReason);
+
+private:
+    explicit CreteIpc(const QString& pipeName);
+
+    Q_INVOKABLE void connectPipe();
+    Q_INVOKABLE void writeLine(const QByteArray& line);
+    Q_INVOKABLE void flush();
+    void onReadyRead();
+    void handleCommand(const QJsonObject& command);
+    void sendEnded(const QString& reason);
+    QJsonObject settingsSnapshot() const;
+
+    static CreteIpc* s_Instance;
+
+    QString m_PipeName;
+    QThread* m_Thread;
+    QLocalSocket* m_Socket;
+    QByteArray m_ReadBuffer;
+
+    void* m_WindowHandle;
+    std::atomic<bool> m_FirstFrameSent;
+    std::atomic<bool> m_StatsOverlay;
+    std::atomic<bool> m_Cancelled;
+    std::atomic<bool> m_Disconnected;
+    std::atomic<bool> m_Ended;
+    std::atomic<bool> m_SessionStarted;
+    QString m_FirstError;
+};

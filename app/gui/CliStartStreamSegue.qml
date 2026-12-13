@@ -23,12 +23,23 @@ Item {
     }
 
     function onLaunchFailed(message) {
+        // CreteOS mode: the error went to CreteOS; no dialog.
+        if (creteMode) {
+            console.error(message)
+            Qt.quit()
+            return
+        }
         errorDialog.text = message
         errorDialog.open()
         console.error(message)
     }
 
     function onAppQuitRequired(appName) {
+        // CreteOS mode: never quit a host app from here; CreteOS was told and decides.
+        if (creteMode) {
+            Qt.quit()
+            return
+        }
         quitAppDialog.appName = appName
         quitAppDialog.open()
     }

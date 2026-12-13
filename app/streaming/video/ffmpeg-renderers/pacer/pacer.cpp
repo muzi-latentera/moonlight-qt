@@ -1,3 +1,4 @@
+#include "crete/creteipc.h"
 #include "pacer.h"
 #include "streaming/streamutils.h"
 #include "streaming/session.h"
@@ -389,6 +390,11 @@ void Pacer::renderFrame(AVFrame* frame)
 
     m_VideoStats->totalRenderTimeUs += (afterRender - beforeRender);
     m_VideoStats->renderedFrames++;
+
+    // CreteOS mode: the first rendered frame uncloaks the stream window and lifts CreteOS's cover.
+    if (CreteIpc::enabled()) {
+        CreteIpc::get()->frameRendered(frame->width, frame->height);
+    }
 
     // Wait until after next frame to free this one to ensure the GPU
     // doesn't stall or read garbage if the backing buffer gets returned

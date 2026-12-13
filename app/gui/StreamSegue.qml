@@ -55,14 +55,20 @@ Item {
         var component = Qt.createComponent("QuitSegue.qml")
         stackView.replace(stackView.currentItem, component.createObject(stackView, {"appName": appName}), StackView.Immediate)
 
-        // Show the Qt window again to show quit segue
-        window.visible = true
+        // Show the Qt window again to show quit segue (never in CreteOS mode)
+        window.visible = !creteMode
     }
 
     function sessionFinished(portTestResult)
     {
         if (portTestResult !== 0 && portTestResult !== -1 && streamSegueErrorDialog.text) {
             streamSegueErrorDialog.text += "\n\n" + qsTr("This PC's Internet connection is blocking Moonlight. Streaming over the Internet may not work while connected to this network.")
+        }
+
+        // CreteOS mode: CreteOS already has any error over its channel; just exit.
+        if (creteMode) {
+            Qt.quit()
+            return
         }
 
         // Re-enable GUI gamepad usage now

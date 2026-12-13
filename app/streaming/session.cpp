@@ -567,6 +567,7 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_VideoDecoder(nullptr),
       m_DecoderLock(SDL_CreateMutex()),
       m_AudioMuted(false),
+      m_UserMuted(false),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
       m_InputHandler(nullptr),
@@ -1884,6 +1885,10 @@ void Session::exec()
 #else
     std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
 #endif
+    // CreteOS mode: the window carries the game's name (Alt-Tab shows the game, not Moonlight).
+    if (CreteIpc::enabled() && !CreteIpc::get()->windowTitle().isEmpty()) {
+        windowName = CreteIpc::get()->windowTitle().toStdString();
+    }
 
     m_Window = SDL_CreateWindow(windowName.c_str(),
                                 x,
@@ -1936,7 +1941,8 @@ void Session::exec()
                                                                   SDL_PIXELFORMAT_RGBA32);
 #ifndef Q_OS_DARWIN
     // Other platforms seem to preserve our Qt icon when creating a new window.
-    if (iconSurface != nullptr) {
+    // CreteOS mode: CreteOS's icon is already set on the window (CreteIpc::setStreamWindow).
+    if (iconSurface != nullptr && !(CreteIpc::enabled() && CreteIpc::get()->hasIcon())) {
         // This must be called before entering full-screen mode on Windows
         // or our icon will not persist when toggling to windowed mode
         SDL_SetWindowIcon(m_Window, iconSurface);
@@ -2092,6 +2098,12 @@ void Session::exec()
                 }
                 setShouldExit(event.user.data1 != nullptr);
                 goto DispatchDeferredCleanup;
+            case SDL_CODE_CRETE_SET_MUTE:
+                m_UserMuted = event.user.data1 != nullptr;
+                if (CreteIpc::enabled()) {
+                    CreteIpc::get()->reportMuted(m_UserMuted);
+                }
+                break;
             case SDL_CODE_CRETE_SET_STATS:
                 m_OverlayManager.setOverlayState(Overlay::OverlayDebug, event.user.data1 != nullptr);
                 if (CreteIpc::enabled()) {

@@ -40,6 +40,12 @@ void CreteIpc::startFromArguments(const QStringList& args)
     }
 
     auto ipc = new CreteIpc(pipeName);
+    auto value = [&args](const char* name) {
+        int at = args.indexOf(name);
+        return at >= 0 && at + 1 < args.size() ? args.at(at + 1) : QString();
+    };
+    ipc->m_Title = value("--crete-title").left(120);
+    ipc->m_IconPath = value("--crete-icon");
     ipc->m_Thread->start();
 
     // Connect before the launcher runs so CreteOS hears every stage. If CreteOS is not
@@ -72,6 +78,7 @@ CreteIpc::CreteIpc(const QString& pipeName)
       m_WindowHandle(nullptr),
       m_FirstFrameSent(false),
       m_StatsOverlay(false),
+      m_Muted(false),
       m_Cancelled(false),
       m_Disconnected(false),
       m_Ended(false),
@@ -209,6 +216,16 @@ void CreteIpc::setStreamWindow(SDL_Window* window)
     m_WindowHandle = info.info.win.window;
     m_FirstFrameSent = false;
 
+    // CreteOS's icon instead of Moonlight's, for Alt-Tab and the taskbar.
+    if (!m_IconPath.isEmpty()) {
+        HICON large = nullptr, small = nullptr;
+        std::wstring path = m_IconPath.toStdWString();
+        if (ExtractIconExW(path.c_str(), 0, &large, &small, 1) > 0) {
+            if (large) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_BIG, (LPARAM)large);
+            if (small) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_SMALL, (LPARAM)small);
+        }
+    }
+
     // Cloaked windows are still composed by DWM (so presentation and timing are real),
     // but nothing is drawn until we uncloak. Only the owning process may set this.
     BOOL cloak = TRUE;
@@ -242,6 +259,16 @@ void CreteIpc::frameRendered(int width, int height)
     send(message);
 }
 
+void CreteIpc::reportMuted(bool muted)
+{
+    m_Muted = muted;
+    QJsonObject message;
+    message["type"] = "setting";
+    message["key"] = "mute";
+    message["value"] = muted;
+    send(message);
+}
+
 void CreteIpc::reportStatsOverlay(bool enabled)
 {
     m_StatsOverlay = enabled;
@@ -260,9 +287,15 @@ QJsonObject CreteIpc::settingsSnapshot() const
     stats["kind"] = "toggle";
     stats["value"] = m_StatsOverlay.load();
 
+    QJsonObject mute;
+    mute["key"] = "mute";
+    mute["label"] = "Mute";
+    mute["kind"] = "toggle";
+    mute["value"] = m_Muted.load();
+
     QJsonObject snapshot;
     snapshot["type"] = "settings";
-    snapshot["settings"] = QJsonArray { stats };
+    snapshot["settings"] = QJsonArray { stats, mute };
     return snapshot;
 }
 
@@ -324,10 +357,10 @@ void CreteIpc::handleCommand(const QJsonObject& command)
     }
     else if (type == "set") {
         const QString key = command["key"].toString();
-        if (key == "stats") {
+        if (key == "stats" || key == "mute") {
             SDL_Event event = {};
             event.type = SDL_USEREVENT;
-            event.user.code = SDL_CODE_CRETE_SET_STATS;
+            event.user.code = key == "stats" ? SDL_CODE_CRETE_SET_STATS : SDL_CODE_CRETE_SET_MUTE;
             event.user.data1 = (void*)(uintptr_t)(command["value"].toBool() ? 1 : 0);
             SDL_PushEvent(&event);
         }

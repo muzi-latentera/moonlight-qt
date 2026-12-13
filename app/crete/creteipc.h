@@ -21,7 +21,11 @@
 //   {"type":"cancel"}                     stop connecting (or streaming) and exit
 //   {"type":"disconnect","quitHost":bool} end the stream; quitHost also quits the host app
 //   {"type":"set","key":"stats","value":bool}
+//   {"type":"set","key":"mute","value":bool}      the stream's sound (live)
 //   {"type":"get"}                        answer with every setting
+//
+// Launch arguments besides --crete-ipc: --crete-title <game> names the stream window (Alt-Tab shows
+// the game, not "Moonlight"), --crete-icon <exe> gives it that program's icon (CreteOS's).
 //
 // Without --crete-ipc nothing here runs and the client behaves exactly like upstream.
 
@@ -40,6 +44,7 @@ class Session;
 // (SDL_CODE_FRAME_READY is 0; the session's other codes are small integers).
 #define SDL_CODE_CRETE_DISCONNECT 0x4300
 #define SDL_CODE_CRETE_SET_STATS  0x4301
+#define SDL_CODE_CRETE_SET_MUTE   0x4302
 
 class CreteIpc : public QObject
 {
@@ -70,6 +75,12 @@ public:
     // Live settings (read on the SDL thread).
     bool statsOverlay() const { return m_StatsOverlay.load(); }
     void reportStatsOverlay(bool enabled);
+    bool muted() const { return m_Muted.load(); }
+    void reportMuted(bool muted);
+
+    // The stream window's name and icon (empty: Moonlight's own).
+    QString windowTitle() const { return m_Title; }
+    bool hasIcon() const { return !m_IconPath.isEmpty(); }
 
     // Called once, when the process is about to exit. Blocks until the last message is written.
     void finish(const QString& fallbackReason);
@@ -95,6 +106,9 @@ private:
     void* m_WindowHandle;
     std::atomic<bool> m_FirstFrameSent;
     std::atomic<bool> m_StatsOverlay;
+    std::atomic<bool> m_Muted;
+    QString m_Title;
+    QString m_IconPath;
     std::atomic<bool> m_Cancelled;
     std::atomic<bool> m_Disconnected;
     std::atomic<bool> m_Ended;

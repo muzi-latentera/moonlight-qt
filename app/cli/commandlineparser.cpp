@@ -377,6 +377,8 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     parser.addChoiceOption("video-decoder", "video decoder", m_VideoDecoderMap.keys());
     // Read in main() before the launcher runs (see crete/creteipc.h); declared here so it parses.
     parser.addValueOption("crete-ipc", "CreteOS channel name (used only by CreteOS)");
+    parser.addValueOption("crete-title", "stream window title (used only by CreteOS)");
+    parser.addValueOption("crete-icon", "program whose icon the stream window shows (used only by CreteOS)");
 
     if (!parser.parse(args)) {
         parser.showError(parser.errorText());

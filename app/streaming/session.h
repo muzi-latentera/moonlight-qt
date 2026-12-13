@@ -254,6 +254,7 @@ private:
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
     bool m_AudioMuted;
+    bool m_UserMuted; // CreteOS's Mute (the game menu), apart from mute-on-focus-loss
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
     bool m_UnexpectedTermination;

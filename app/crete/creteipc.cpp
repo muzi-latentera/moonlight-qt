@@ -16,6 +16,8 @@
 #include <SDL_syswm.h>
 #include <Windows.h>
 #include <dwmapi.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
 #endif
 
 CreteIpc* CreteIpc::s_Instance = nullptr;

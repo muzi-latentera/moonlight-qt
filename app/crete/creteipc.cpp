@@ -272,6 +272,13 @@ const char* CreteIpc::liveInputKey(int which)
     return which >= 0 && which < 4 ? keys[which] : "";
 }
 
+void CreteIpc::paired()
+{
+    QJsonObject message;
+    message["type"] = "paired";
+    send(message);
+}
+
 void CreteIpc::applyReconnect(StreamingPreferences* preferences)
 {
     QJsonObject wanted;

@@ -264,6 +264,7 @@ void PairCommandLineParser::parse(const QStringList &args)
     parser.addPositionalArgument("pair", "pair host");
     parser.addPositionalArgument("host", "Host computer name, UUID, or IP address", "<host>");
     parser.addValueOption("pin", "4 digit pairing PIN");
+    parser.addValueOption("crete-ipc", "CreteOS channel name (used only by CreteOS)");
 
     if (!parser.parse(args)) {
         parser.showError(parser.errorText());

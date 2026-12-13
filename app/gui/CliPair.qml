@@ -10,15 +10,28 @@ Item {
 
     function onPairing(pcName, pin) {
         stageLabel.text = qsTr("Pairing... Please enter '%1' on %2.").arg(pin).arg(pcName)
+        // CreteOS mode: CreteOS shows the PIN itself (it chose it).
+        if (creteMode && creteIpc) creteIpc.stage("Waiting for the PIN on " + pcName)
     }
 
     function onFailed(message) {
+        // CreteOS mode: the reason goes to CreteOS; no dialog (the window is hidden).
+        if (creteMode && creteIpc) {
+            creteIpc.error(message)
+            Qt.quit()
+            return
+        }
         stageIndicator.visible = false
         errorDialog.text = message
         errorDialog.open()
     }
 
     function onSuccess(appName) {
+        if (creteMode && creteIpc) {
+            creteIpc.paired()
+            Qt.quit()
+            return
+        }
         stageIndicator.visible = false
         pairCompleteDialog.open()
     }

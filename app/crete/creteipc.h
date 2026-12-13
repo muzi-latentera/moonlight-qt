@@ -15,6 +15,7 @@
 //   {"type":"first-frame","width":W,"height":H} first rendered frame; the window is now uncloaked
 //   {"type":"error","message":"…"}             why the stream failed (no dialog is shown)
 //   {"type":"setting","key":"…","value":…}     a live setting changed
+//   {"type":"paired"}                          pairing succeeded (`pair <PC> --pin N --crete-ipc …`)
 //   {"type":"ended","reason":"…","message":"…"} last message before the process exits
 //
 // CreteOS -> client
@@ -69,8 +70,8 @@ public:
 
     // Thread-safe senders.
     void send(const QJsonObject& message);
-    void stage(const QString& name);
-    void error(const QString& message);
+    Q_INVOKABLE void stage(const QString& name);
+    Q_INVOKABLE void error(const QString& message);
     void connected();
 
     // The launcher's and the session's signals, wired in one place.
@@ -93,6 +94,9 @@ public:
     // The stream window's name and icon (empty: Moonlight's own).
     QString windowTitle() const { return m_Title; }
     bool hasIcon() const { return !m_IconPath.isEmpty(); }
+
+    // Pairing (`Moonlight.exe pair <PC> --pin N --crete-ipc …`): success, before the process exits.
+    Q_INVOKABLE void paired();
 
     // A reconnect is waiting for the current session to be torn down (QML asks, then the launcher).
     Q_INVOKABLE bool reconnectPending() const { return m_ReconnectPending.load(); }

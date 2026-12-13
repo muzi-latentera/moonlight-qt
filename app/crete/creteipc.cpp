@@ -127,6 +127,12 @@ void CreteIpc::stage(const QString& name)
 
 void CreteIpc::error(const QString& text)
 {
+    // Interrupting a connection on CreteOS's cancel fails its current stage: not an error.
+    if (m_Cancelled) {
+        qInfo() << "CreteOS mode: after cancel:" << text;
+        return;
+    }
+
     {
         QMutexLocker locker(&s_ErrorLock);
         if (m_FirstError.isEmpty()) {
@@ -365,7 +371,7 @@ void CreteIpc::sendEnded(const QString& fallbackReason)
     QJsonObject message;
     message["type"] = "ended";
     message["reason"] = reason;
-    if (!firstError.isEmpty()) {
+    if (!firstError.isEmpty() && !m_Cancelled) {
         message["message"] = firstError;
     }
     send(message);

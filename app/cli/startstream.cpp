@@ -260,7 +260,7 @@ void Launcher::onQuitAppCompleted(QVariant error)
 
 }
 
-void Launcher::creteRestart()
+void CliStartStream::Launcher::creteRestart()
 {
     Q_D(Launcher);
     if (d->m_Computer == nullptr || !CreteIpc::enabled()) {

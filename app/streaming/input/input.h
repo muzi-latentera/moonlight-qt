@@ -147,6 +147,12 @@ public:
 
     bool isSystemKeyCaptureActive();
 
+    // CreteOS mode (crete/creteipc.h): the game menu's live input settings, on the SDL thread.
+    // 0 remote-desktop mouse, 1 cursor shown, 2 pointer locked to the window, 3 Windows keys to the PC.
+    bool creteLiveSetting(int which);
+    void creteSetLiveSetting(int which, bool on);
+    void cretePasteText();
+
     void setCaptureActive(bool active);
 
     bool isMouseInVideoRegion(int mouseX, int mouseY, int windowWidth = -1, int windowHeight = -1);

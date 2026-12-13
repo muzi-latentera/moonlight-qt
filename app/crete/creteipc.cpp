@@ -81,6 +81,8 @@ CreteIpc::CreteIpc(const QString& pipeName)
       m_FirstFrameSent(false),
       m_StatsOverlay(false),
       m_Muted(false),
+      m_LiveInput(0),
+      m_LiveInputKnown(false),
       m_Cancelled(false),
       m_Disconnected(false),
       m_Ended(false),
@@ -262,6 +264,27 @@ void CreteIpc::frameRendered(int width, int height)
     send(message);
 }
 
+const char* CreteIpc::liveInputKey(int which)
+{
+    static const char* keys[] = { "mouseMode", "cursor", "pointerLock", "systemKeys" };
+    return which >= 0 && which < 4 ? keys[which] : "";
+}
+
+void CreteIpc::reportLiveInput(int which, bool on)
+{
+    if (which < 0 || which > 3) {
+        return;
+    }
+    if (on) m_LiveInput |= (1 << which);
+    else m_LiveInput &= ~(1 << which);
+    m_LiveInputKnown = true;
+    QJsonObject message;
+    message["type"] = "setting";
+    message["key"] = liveInputKey(which);
+    message["value"] = on;
+    send(message);
+}
+
 void CreteIpc::reportMuted(bool muted)
 {
     m_Muted = muted;
@@ -298,7 +321,17 @@ QJsonObject CreteIpc::settingsSnapshot() const
 
     QJsonObject snapshot;
     snapshot["type"] = "settings";
-    snapshot["settings"] = QJsonArray { stats, mute };
+    QJsonArray settings { stats, mute };
+    if (m_LiveInputKnown) {
+        for (int which = 0; which < 4; which++) {
+            QJsonObject live;
+            live["key"] = liveInputKey(which);
+            live["kind"] = "toggle";
+            live["value"] = (m_LiveInput.load() & (1 << which)) != 0;
+            settings.append(live);
+        }
+    }
+    snapshot["settings"] = settings;
     return snapshot;
 }
 
@@ -360,6 +393,18 @@ void CreteIpc::handleCommand(const QJsonObject& command)
     }
     else if (type == "set") {
         const QString key = command["key"].toString();
+        int live = -1;
+        for (int which = 0; which < 4; which++) {
+            if (key == liveInputKey(which)) live = which;
+        }
+        if (live >= 0 || key == "paste") {
+            SDL_Event event = {};
+            event.type = SDL_USEREVENT;
+            event.user.code = live >= 0 ? SDL_CODE_CRETE_SET_INPUT : SDL_CODE_CRETE_PASTE;
+            event.user.data1 = (void*)(intptr_t)live;
+            event.user.data2 = (void*)(uintptr_t)(command["value"].toBool() ? 1 : 0);
+            SDL_PushEvent(&event);
+        }
         if (key == "stats" || key == "mute") {
             SDL_Event event = {};
             event.type = SDL_USEREVENT;

@@ -1790,6 +1790,12 @@ void Session::start()
     // Initialize the gamepad code with our preferences
     // NB: m_InputHandler must be initialize before starting the connection.
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);
+    // CreteOS mode: the game menu shows the live input settings as they start.
+    if (CreteIpc::enabled()) {
+        for (int which = 0; which < 4; which++) {
+            CreteIpc::get()->reportLiveInput(which, m_InputHandler->creteLiveSetting(which));
+        }
+    }
 
     // Kick off the async connection thread then return to the caller to pump the event loop
     auto thread = new AsyncConnectionStartThread(this);
@@ -2098,6 +2104,18 @@ void Session::exec()
                 }
                 setShouldExit(event.user.data1 != nullptr);
                 goto DispatchDeferredCleanup;
+            case SDL_CODE_CRETE_SET_INPUT:
+                if (m_InputHandler != nullptr) {
+                    int which = (int)(intptr_t)event.user.data1;
+                    m_InputHandler->creteSetLiveSetting(which, event.user.data2 != nullptr);
+                    CreteIpc::get()->reportLiveInput(which, m_InputHandler->creteLiveSetting(which));
+                }
+                break;
+            case SDL_CODE_CRETE_PASTE:
+                if (m_InputHandler != nullptr) {
+                    m_InputHandler->cretePasteText();
+                }
+                break;
             case SDL_CODE_CRETE_SET_MUTE:
                 m_UserMuted = event.user.data1 != nullptr;
                 if (CreteIpc::enabled()) {

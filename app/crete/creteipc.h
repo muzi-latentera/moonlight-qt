@@ -22,6 +22,9 @@
 //   {"type":"disconnect","quitHost":bool} end the stream; quitHost also quits the host app
 //   {"type":"set","key":"stats","value":bool}
 //   {"type":"set","key":"mute","value":bool}      the stream's sound (live)
+//   {"type":"set","key":"mouseMode"|"cursor"|"pointerLock"|"systemKeys","value":bool}
+//        remote-desktop mouse, cursor shown, pointer locked to the window, Windows keys to the PC (live)
+//   {"type":"set","key":"paste","value":true}     types the clipboard's text into the stream
 //   {"type":"get"}                        answer with every setting
 //
 // Launch arguments besides --crete-ipc: --crete-title <game> names the stream window (Alt-Tab shows
@@ -45,6 +48,8 @@ class Session;
 #define SDL_CODE_CRETE_DISCONNECT 0x4300
 #define SDL_CODE_CRETE_SET_STATS  0x4301
 #define SDL_CODE_CRETE_SET_MUTE   0x4302
+#define SDL_CODE_CRETE_SET_INPUT  0x4303
+#define SDL_CODE_CRETE_PASTE      0x4304
 
 class CreteIpc : public QObject
 {
@@ -77,6 +82,9 @@ public:
     void reportStatsOverlay(bool enabled);
     bool muted() const { return m_Muted.load(); }
     void reportMuted(bool muted);
+    // The live input settings (SdlInputHandler::creteLiveSetting), reported from the SDL thread.
+    void reportLiveInput(int which, bool on);
+    static const char* liveInputKey(int which);
 
     // The stream window's name and icon (empty: Moonlight's own).
     QString windowTitle() const { return m_Title; }
@@ -107,6 +115,8 @@ private:
     std::atomic<bool> m_FirstFrameSent;
     std::atomic<bool> m_StatsOverlay;
     std::atomic<bool> m_Muted;
+    std::atomic<int> m_LiveInput;      // bit per live input setting
+    std::atomic<bool> m_LiveInputKnown;
     QString m_Title;
     QString m_IconPath;
     std::atomic<bool> m_Cancelled;

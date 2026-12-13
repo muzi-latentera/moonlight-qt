@@ -544,3 +544,31 @@ void SdlInputHandler::raiseAllKeys()
 
     m_KeysDown.clear();
 }
+
+// CreteOS mode: the same toggles as Moonlight's key combos, set to a value from the game menu.
+bool SdlInputHandler::creteLiveSetting(int which)
+{
+    switch (which) {
+    case 0: return m_AbsoluteMouseMode;
+    case 1: return m_MouseCursorCapturedVisibilityState == SDL_ENABLE;
+    case 2: return m_PointerRegionLockActive;
+    case 3: return isSystemKeyCaptureActive();
+    default: return false;
+    }
+}
+
+void SdlInputHandler::creteSetLiveSetting(int which, bool on)
+{
+    if (which < 0 || which > 3 || creteLiveSetting(which) == on) {
+        return;
+    }
+    static const KeyCombo combos[] = {
+        KeyComboToggleMouseMode, KeyComboToggleCursorHide, KeyComboTogglePointerRegionLock, KeyComboToggleKeyboardGrab,
+    };
+    performSpecialKeyCombo(combos[which]);
+}
+
+void SdlInputHandler::cretePasteText()
+{
+    performSpecialKeyCombo(KeyComboPasteText);
+}

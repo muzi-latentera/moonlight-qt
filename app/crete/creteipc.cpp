@@ -218,11 +218,12 @@ void CreteIpc::setStreamWindow(SDL_Window* window)
 
     // CreteOS's icon instead of Moonlight's, for Alt-Tab and the taskbar.
     if (!m_IconPath.isEmpty()) {
-        HICON large = nullptr, small = nullptr;
+        // (Not "small": the Windows headers define it as a macro.)
+        HICON iconLarge = nullptr, iconSmall = nullptr;
         std::wstring path = m_IconPath.toStdWString();
-        if (ExtractIconExW(path.c_str(), 0, &large, &small, 1) > 0) {
-            if (large) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_BIG, (LPARAM)large);
-            if (small) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_SMALL, (LPARAM)small);
+        if (ExtractIconExW(path.c_str(), 0, &iconLarge, &iconSmall, 1) > 0) {
+            if (iconLarge) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_BIG, (LPARAM)iconLarge);
+            if (iconSmall) SendMessageW((HWND)m_WindowHandle, WM_SETICON, ICON_SMALL, (LPARAM)iconSmall);
         }
     }
 

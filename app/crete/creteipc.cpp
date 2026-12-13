@@ -1,4 +1,5 @@
 #include "creteipc.h"
+#include "settings/streamingpreferences.h"
 
 #include "cli/startstream.h"
 #include "streaming/session.h"
@@ -83,6 +84,7 @@ CreteIpc::CreteIpc(const QString& pipeName)
       m_Muted(false),
       m_LiveInput(0),
       m_LiveInputKnown(false),
+      m_ReconnectPending(false),
       m_Cancelled(false),
       m_Disconnected(false),
       m_Ended(false),
@@ -270,6 +272,39 @@ const char* CreteIpc::liveInputKey(int which)
     return which >= 0 && which < 4 ? keys[which] : "";
 }
 
+void CreteIpc::applyReconnect(StreamingPreferences* preferences)
+{
+    QJsonObject wanted;
+    {
+        QMutexLocker locker(&s_ErrorLock);
+        wanted = m_Reconnect;
+    }
+    m_ReconnectPending = false;
+    if (preferences == nullptr) {
+        return;
+    }
+    const int width = wanted["width"].toInt(), height = wanted["height"].toInt();
+    if (width >= 640 && width <= 7680 && height >= 360 && height <= 4320) {
+        preferences->width = width;
+        preferences->height = height;
+    }
+    const int fps = wanted["fps"].toInt();
+    if (fps >= 10 && fps <= 480) {
+        preferences->fps = fps;
+    }
+    const int bitrate = wanted["bitrate"].toInt();
+    if (bitrate >= 500 && bitrate <= 500000) {
+        preferences->bitrateKbps = bitrate;
+    }
+    const QString codec = wanted["codec"].toString();
+    if (codec == "auto") preferences->videoCodecConfig = StreamingPreferences::VCC_AUTO;
+    else if (codec == "H.264") preferences->videoCodecConfig = StreamingPreferences::VCC_FORCE_H264;
+    else if (codec == "HEVC") preferences->videoCodecConfig = StreamingPreferences::VCC_FORCE_HEVC;
+    else if (codec == "AV1") preferences->videoCodecConfig = StreamingPreferences::VCC_FORCE_AV1;
+    qInfo() << "CreteOS mode: reconnecting at" << preferences->width << "x" << preferences->height
+            << preferences->fps << "fps" << preferences->bitrateKbps << "kbps";
+}
+
 void CreteIpc::reportLiveInput(int which, bool on)
 {
     if (which < 0 || which > 3) {
@@ -412,6 +447,24 @@ void CreteIpc::handleCommand(const QJsonObject& command)
             event.user.data1 = (void*)(uintptr_t)(command["value"].toBool() ? 1 : 0);
             SDL_PushEvent(&event);
         }
+    }
+    else if (type == "reconnect") {
+        if (!m_SessionStarted || m_ReconnectPending) {
+            return;
+        }
+        {
+            QMutexLocker locker(&s_ErrorLock);
+            m_Reconnect = command;
+            m_FirstError.clear();
+        }
+        m_ReconnectPending = true;
+        stage("Reconnecting");
+        // End this stream only: the game keeps running on the PC.
+        SDL_Event event = {};
+        event.type = SDL_USEREVENT;
+        event.user.code = SDL_CODE_CRETE_DISCONNECT;
+        event.user.data1 = nullptr;
+        SDL_PushEvent(&event);
     }
     else if (type == "get") {
         send(settingsSnapshot());

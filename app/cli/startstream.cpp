@@ -2,6 +2,7 @@
 #include "backend/computermanager.h"
 #include "backend/computerseeker.h"
 #include "streaming/session.h"
+#include "crete/creteipc.h"
 
 #include <QTimer>
 
@@ -100,6 +101,7 @@ public:
                 int index = getAppIndex();
                 if (-1 != index) {
                     app = m_Computer->appList[index];
+                    m_App = app;
                     m_TimeoutTimer->stop();
                     if (isNotStreaming() || isStreamingApp(app)) {
                         m_State = StateStartSession;
@@ -175,6 +177,8 @@ public:
     QString m_ComputerName;
     QString m_AppName;
     StreamingPreferences *m_Preferences;
+    // CreteOS mode: the app found for this stream, for a reconnect with new quality settings.
+    NvApp m_App;
     ComputerManager *m_ComputerManager;
     ComputerSeeker *m_ComputerSeeker;
     NvComputer *m_Computer;
@@ -254,4 +258,17 @@ void Launcher::onQuitAppCompleted(QVariant error)
     d->handleEvent(event);
 }
 
+}
+
+void Launcher::creteRestart()
+{
+    Q_D(Launcher);
+    if (d->m_Computer == nullptr || !CreteIpc::enabled()) {
+        return;
+    }
+    // CreteOS mode: the previous session ended with the game left running; the new quality is
+    // applied to the preferences and the same app is streamed again (the PC resumes it).
+    CreteIpc::get()->applyReconnect(d->m_Preferences);
+    Session* session = new Session(d->m_Computer, d->m_App, d->m_Preferences);
+    emit sessionCreated(d->m_App.name, session);
 }

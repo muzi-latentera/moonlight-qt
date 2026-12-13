@@ -27,6 +27,8 @@ public:
     Q_INVOKABLE void execute(ComputerManager *manager);
     Q_INVOKABLE void quitRunningApp();
     Q_INVOKABLE bool isExecuted() const;
+    // CreteOS mode: stream the same app again after a reconnect request (crete/creteipc.h).
+    Q_INVOKABLE void creteRestart();
 
 signals:
     void searchingComputer();

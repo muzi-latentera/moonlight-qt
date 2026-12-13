@@ -1083,6 +1083,7 @@ int main(int argc, char *argv[])
         engine.rootContext()->setContextProperty("initialView", initialView);
         // CreteOS mode: no Moonlight window or dialog is ever shown; CreteOS draws everything.
         engine.rootContext()->setContextProperty("creteMode", CreteIpc::enabled());
+        engine.rootContext()->setContextProperty("creteIpc", CreteIpc::enabled() ? CreteIpc::get() : nullptr);
         engine.rootContext()->setContextProperty("isGuiLaunch", commandLineParserResult == GlobalCommandLineParser::NormalStartRequested);
 
         // Load the main.qml file

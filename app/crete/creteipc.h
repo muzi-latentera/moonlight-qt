@@ -26,6 +26,9 @@
 //        remote-desktop mouse, cursor shown, pointer locked to the window, Windows keys to the PC (live)
 //   {"type":"set","key":"paste","value":true}     types the clipboard's text into the stream
 //   {"type":"get"}                        answer with every setting
+//   {"type":"reconnect","width":N,"height":N,"fps":N,"bitrate":kbps,"codec":"auto|H.264|HEVC|AV1"}
+//        end the stream with the game left running and stream it again with this quality
+//        (no "ended" in between; stage "Reconnecting", then first-frame again)
 //
 // Launch arguments besides --crete-ipc: --crete-title <game> names the stream window (Alt-Tab shows
 // the game, not "Moonlight"), --crete-icon <exe> gives it that program's icon (CreteOS's).
@@ -40,6 +43,7 @@
 
 struct SDL_Window;
 class QThread;
+class StreamingPreferences;
 class QLocalSocket;
 class Session;
 
@@ -90,6 +94,10 @@ public:
     QString windowTitle() const { return m_Title; }
     bool hasIcon() const { return !m_IconPath.isEmpty(); }
 
+    // A reconnect is waiting for the current session to be torn down (QML asks, then the launcher).
+    Q_INVOKABLE bool reconnectPending() const { return m_ReconnectPending.load(); }
+    void applyReconnect(StreamingPreferences* preferences);
+
     // Called once, when the process is about to exit. Blocks until the last message is written.
     void finish(const QString& fallbackReason);
 
@@ -117,6 +125,8 @@ private:
     std::atomic<bool> m_Muted;
     std::atomic<int> m_LiveInput;      // bit per live input setting
     std::atomic<bool> m_LiveInputKnown;
+    std::atomic<bool> m_ReconnectPending;
+    QJsonObject m_Reconnect; // guarded by s_ErrorLock
     QString m_Title;
     QString m_IconPath;
     std::atomic<bool> m_Cancelled;

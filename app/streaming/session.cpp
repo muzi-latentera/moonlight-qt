@@ -1790,8 +1790,13 @@ void Session::start()
     // Initialize the gamepad code with our preferences
     // NB: m_InputHandler must be initialize before starting the connection.
     m_InputHandler = new SdlInputHandler(*m_Preferences, m_StreamConfig.width, m_StreamConfig.height);
-    // CreteOS mode: the game menu shows the live input settings as they start.
+    // CreteOS mode: the game menu shows the live input settings as they start; a reconnect keeps
+    // the stream sound and statistics as they were.
     if (CreteIpc::enabled()) {
+        m_UserMuted = CreteIpc::get()->muted();
+        if (CreteIpc::get()->statsOverlay()) {
+            m_OverlayManager.setOverlayState(Overlay::OverlayDebug, true);
+        }
         for (int which = 0; which < 4; which++) {
             CreteIpc::get()->reportLiveInput(which, m_InputHandler->creteLiveSetting(which));
         }

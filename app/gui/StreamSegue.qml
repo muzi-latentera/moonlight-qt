@@ -65,9 +65,10 @@ Item {
             streamSegueErrorDialog.text += "\n\n" + qsTr("This PC's Internet connection is blocking Moonlight. Streaming over the Internet may not work while connected to this network.")
         }
 
-        // CreteOS mode: CreteOS already has any error over its channel; just exit.
+        // CreteOS mode: CreteOS already has any error over its channel; just exit,
+        // unless CreteOS asked to reconnect with new quality (restarted once the session is deleted).
         if (creteMode) {
-            Qt.quit()
+            if (!creteIpc || !creteIpc.reconnectPending()) Qt.quit()
             return
         }
 
@@ -104,6 +105,11 @@ Item {
         // and keeps other libraries (like SDL_TTF) around until it is deleted.
         session = null
         gc()
+
+        // CreteOS mode: the old session is gone; stream the same game again at the new quality.
+        if (creteMode && creteIpc && creteIpc.reconnectPending()) {
+            Qt.callLater(function() { launcher.creteRestart() })
+        }
     }
 
     StackView.onDeactivating: {
